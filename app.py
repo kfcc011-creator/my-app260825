@@ -1,41 +1,59 @@
 import streamlit as st
-import time
+from google import genai
 
-# 웹 페이지 제목 설정
-st.title("🤖 간단한 스트림릿 챗봇")
+st.set_page_config(
+    page_title="업무지원 AI 도우미",
+    page_icon="🤖",
+    layout="centered"
+)
 
-# 세션 상태(session_state)에 채팅 기록 저장 초기화
-if "messages" not in st.session_state:
-    st.session_state.messages = []
+st.title("업무지원 AI 도우미")
+st.caption("Gemini API를 활용한 교육용 AI 앱")
 
-# 기존 채팅 기록을 화면에 출력
-for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
+client = genai.Client(
+    api_key=st.secrets["GEMINI_API_KEY"]
+)
 
-# 하단에 사용자 입력창 생성
-if prompt := st.chat_input("메시지를 입력하세요."):
-    
-    # 1. 사용자 메시지를 화면에 출력하고 기록에 추가
-    with st.chat_message("user"):
-        st.markdown(prompt)
-    st.session_state.messages.append({"role": "user", "content": prompt})
+user_input = st.text_area(
+    "업무 요청 내용을 입력하세요.",
+    height=150,
+    placeholder="예: VPN 접속이 되지 않아 외부에서 업무시스템에 접속할 수 없습니다."
+)
 
-    # 2. 챗봇의 가상 응답 생성 (간단한 에코봇 형태)
-    response = f"당신은 '{prompt}'라고 말씀하셨군요! 저는 아직 간단한 메아리 챗봇입니다."
-    
-    # 3. 챗봇 메시지를 화면에 출력하고 기록에 추가 (타이핑 효과 적용)
-    with st.chat_message("assistant"):
-        message_placeholder = st.empty()
-        full_response = ""
-        
-        # 단어 단위로 쪼개서 타이핑 애니메이션 효과 주기
-        for chunk in response.split():
-            full_response += chunk + " "
-            time.sleep(0.05)
-            message_placeholder.markdown(full_response + "▌")
-        
-        # 최종 메시지 출력
-        message_placeholder.markdown(full_response)
-    
-    st.session_state.messages.append({"role": "assistant", "content": full_response})
+if st.button("AI 분석"):
+
+    if not user_input.strip():
+        st.warning("업무 요청 내용을 입력해주세요.")
+
+    else:
+        prompt = f"""
+당신은 IT 업무지원 Agent입니다.
+
+다음 요청을 단계적으로 처리하세요.
+
+[입력]
+{user_input}
+
+다음 형식으로 답하세요.
+
+1. 요청 요약
+2. 예상 업무분류
+3. 긴급도
+4. 추가 확인이 필요한 정보
+5. 담당자가 해야 할 다음 행동
+
+중요:
+- 입력에 없는 원인은 추측하지 마세요.
+- 실제 장애 원인을 확정하지 마세요.
+- 확인할 수 없는 사항은 '확인 필요'라고 표시하세요.
+"""
+
+        with st.spinner("AI가 분석하고 있습니다..."):
+
+            response = client.models.generate_content(
+                model="gemini-3-flash-preview",
+                contents=prompt
+            )
+
+        st.subheader("AI 분석 결과")
+        st.write(response.text)
